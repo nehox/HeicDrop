@@ -43,11 +43,11 @@ public struct ImageConverter: Sendable {
 
         // 3. Open and validate the source image and read its metadata properties.
         guard let imageSource = CGImageSourceCreateWithURL(sourceURL as CFURL, nil) else {
-            return .failed(source: sourceURL, reason: "Could not open source image.")
+            return .failed(source: sourceURL, reason: "Impossible d'ouvrir l'image source.")
         }
         guard CGImageSourceGetCount(imageSource) > 0,
               CGImageSourceCreateImageAtIndex(imageSource, 0, nil) != nil else {
-            return .failed(source: sourceURL, reason: "Source image could not be decoded.")
+            return .failed(source: sourceURL, reason: "Impossible de décoder l'image source.")
         }
         let sourceProperties = (CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any]) ?? [:]
 
@@ -68,7 +68,7 @@ public struct ImageConverter: Sendable {
             1,
             nil
         ) else {
-            return .failed(source: sourceURL, reason: "Could not create temporary JPEG destination.")
+            return .failed(source: sourceURL, reason: "Impossible de créer le fichier JPEG temporaire.")
         }
 
         let clampedQuality = min(max(options.jpegQuality, 0.5), 1.0)
@@ -77,12 +77,12 @@ public struct ImageConverter: Sendable {
 
         CGImageDestinationAddImageFromSource(destination, imageSource, 0, mergedProperties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
-            return .failed(source: sourceURL, reason: "Failed to finalize JPEG encoding.")
+            return .failed(source: sourceURL, reason: "Échec de l'encodage JPEG.")
         }
 
         // 6. Verify temp file is non-empty, readable via ImageIO, and has valid pixel dimensions.
         guard verifyJPEG(at: tempURL) else {
-            return .failed(source: sourceURL, reason: "Converted JPEG failed verification.")
+            return .failed(source: sourceURL, reason: "Le fichier JPEG converti est invalide.")
         }
 
         // 7. Atomically move temp file into final destination, respecting collisions.
@@ -93,7 +93,7 @@ public struct ImageConverter: Sendable {
                 || fileManager.fileExists(atPath: destinationURL.path) {
                 return .skippedExisting(source: sourceURL, destination: destinationURL)
             }
-            return .failed(source: sourceURL, reason: "Failed to save converted JPEG: \(error.localizedDescription)")
+            return .failed(source: sourceURL, reason: "Impossible d'enregistrer le fichier JPEG : \(error.localizedDescription)")
         }
 
         // 8. Only after verified move succeeds, optionally move the source to Trash.
