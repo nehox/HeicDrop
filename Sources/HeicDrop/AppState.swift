@@ -127,15 +127,24 @@ public final class AppState {
                 deleteSourceOnSuccess: deleteSourceOnSuccess
             )
 
-            let summary = await coordinator.process(urls: batch, options: options) { [weak self] progress in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.completedCount = progress.completed
-                    self.totalCount = progress.total
-                    self.outcomes.append(progress.latestOutcome)
+            let (stream, continuation) = AsyncStream<BatchProgress>.makeStream()
+            let coordinator = self.coordinator
+
+            let batchTask = Task {
+                let summary = await coordinator.process(urls: batch, options: options) { progress in
+                    continuation.yield(progress)
                 }
+                continuation.finish()
+                return summary
             }
 
+            for await progress in stream {
+                completedCount = progress.completed
+                totalCount = progress.total
+                outcomes.append(progress.latestOutcome)
+            }
+
+            let summary = await batchTask.value
             ignoredCount += summary.ignoredCount
         }
 
